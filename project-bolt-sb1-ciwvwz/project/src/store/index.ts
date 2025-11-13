@@ -1,7 +1,26 @@
 import { create } from 'zustand';
-import type { Student, Year, Section, Group, WeightSettings, AttendanceRecord, Module, ModuleWeights } from '../types';
+import { persist } from 'zustand/middleware';
+import type { Student, Year, Section, Group, WeightSettings, AttendanceRecord, Module, ModuleWeights, User, Agent, AgentPermissions } from '../types';
 
 interface Store {
+  // Authentication
+  currentUser: User | null;
+  isAuthenticated: boolean;
+  users: User[];
+  agents: Agent[];
+  
+  // Auth actions
+  login: (email: string, password: string) => boolean;
+  logout: () => void;
+  register: (user: Omit<User, 'id' | 'createdAt'>) => boolean;
+  
+  // Agent management
+  addAgent: (agent: Omit<Agent, 'id' | 'createdAt'>) => void;
+  updateAgent: (agentId: string, updates: Partial<Agent>) => void;
+  deleteAgent: (agentId: string) => void;
+  updateAgentPermissions: (agentId: string, permissions: AgentPermissions) => void;
+  
+  // Existing store
   years: Year[];
   sections: Section[];
   groups: Group[];
@@ -27,11 +46,117 @@ const DEFAULT_MODULE_WEIGHTS: ModuleWeights = {
   exams: 60,
 };
 
-export const useStore = create<Store>((set) => ({
-  years: [],
-  sections: [],
-  groups: [],
-  students: [],
+const DEFAULT_AGENT_PERMISSIONS: AgentPermissions = {
+  canManageStudents: true,
+  canManageAttendance: true,
+  canManageGrades: true,
+  canViewReports: true,
+  canManageNotes: true,
+};
+
+// Create default admin user
+const DEFAULT_ADMIN: User = {
+  id: 'admin-1',
+  email: 'admin@edumanager.com',
+  password: 'admin123',
+  name: 'System Administrator',
+  role: 'admin',
+  createdAt: new Date().toISOString(),
+  isActive: true,
+};
+
+export const useStore = create<Store>()(
+  persist(
+    (set) => ({
+      // Auth state
+      currentUser: null,
+      isAuthenticated: false,
+      users: [DEFAULT_ADMIN],
+      agents: [],
+      
+      // Auth actions
+      login: (email, password) => {
+        let success = false;
+        set((state) => {
+          const user = state.users.find(
+            (u) => u.email === email && u.password === password && u.isActive
+          );
+          if (user) {
+            success = true;
+            return {
+              currentUser: { ...user, lastLogin: new Date().toISOString() },
+              isAuthenticated: true,
+            };
+          }
+          return state;
+        });
+        return success;
+      },
+      
+      logout: () => set({ currentUser: null, isAuthenticated: false }),
+      
+      register: (userData) => {
+        let success = false;
+        set((state) => {
+          if (state.users.some((u) => u.email === userData.email)) {
+            return state;
+          }
+          const newUser: User = {
+            ...userData,
+            id: `user-${Date.now()}`,
+            createdAt: new Date().toISOString(),
+          };
+          success = true;
+          return { users: [...state.users, newUser] };
+        });
+        return success;
+      },
+      
+      // Agent management
+      addAgent: (agentData) =>
+        set((state) => {
+          const newAgent: Agent = {
+            ...agentData,
+            id: `agent-${Date.now()}`,
+            createdAt: new Date().toISOString(),
+            permissions: agentData.permissions || DEFAULT_AGENT_PERMISSIONS,
+          };
+          return {
+            agents: [...state.agents, newAgent],
+            users: [...state.users, newAgent],
+          };
+        }),
+      
+      updateAgent: (agentId, updates) =>
+        set((state) => ({
+          agents: state.agents.map((agent) =>
+            agent.id === agentId ? { ...agent, ...updates } : agent
+          ),
+          users: state.users.map((user) =>
+            user.id === agentId ? { ...user, ...updates } : user
+          ),
+        })),
+      
+      deleteAgent: (agentId) =>
+        set((state) => ({
+          agents: state.agents.filter((agent) => agent.id !== agentId),
+          users: state.users.map((user) =>
+            user.id === agentId ? { ...user, isActive: false } : user
+          ),
+        })),
+      
+      updateAgentPermissions: (agentId, permissions) =>
+        set((state) => ({
+          agents: state.agents.map((agent) =>
+            agent.id === agentId ? { ...agent, permissions } : agent
+          ),
+        })),
+      
+      // Existing store
+      years: [],
+      sections: [],
+      groups: [],
+      students: [],
   addYear: (year) => set((state) => ({ 
     years: [...state.years, { ...year, weights: DEFAULT_WEIGHTS, modules: [] }] 
   })),
@@ -88,4 +213,19 @@ export const useStore = create<Store>((set) => ({
           : year
       ),
     })),
-}));
+    }),
+    {
+      name: 'edumanager-storage',
+      partialize: (state) => ({
+        currentUser: state.currentUser,
+        isAuthenticated: state.isAuthenticated,
+        users: state.users,
+        agents: state.agents,
+        years: state.years,
+        sections: state.sections,
+        groups: state.groups,
+        students: state.students,
+      }),
+    }
+  )
+);

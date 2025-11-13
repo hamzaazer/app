@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './pages/Dashboard';
 import Academic from './pages/Academic';
@@ -8,29 +8,84 @@ import Grades from './pages/Grades';
 import Notes from './pages/Notes';
 import Settings from './pages/Settings';
 import Results from './pages/Results';
+import Login from './pages/Login';
+import AgentManagement from './pages/AgentManagement';
 import DataInitializer from './components/TestData/DataInitializer';
+import ProtectedRoute from './components/ProtectedRoute';
+import { useStore } from './store';
 
 function App() {
-  const [currentPage, setCurrentPage] = useState('dashboard');
+  const [currentPage, setCurrentPage] = useState('login');
+  const isAuthenticated = useStore((state) => state.isAuthenticated);
+  
+  useEffect(() => {
+    if (isAuthenticated && currentPage === 'login') {
+      setCurrentPage('dashboard');
+    } else if (!isAuthenticated && currentPage !== 'login') {
+      setCurrentPage('login');
+    }
+  }, [isAuthenticated]);
 
   const renderPage = () => {
+    if (currentPage === 'login') {
+      return <Login onNavigate={setCurrentPage} />;
+    }
+    
     switch (currentPage) {
       case 'dashboard':
-        return <Dashboard onNavigate={setCurrentPage} />;
+        return (
+          <ProtectedRoute>
+            <Dashboard onNavigate={setCurrentPage} />
+          </ProtectedRoute>
+        );
       case 'academic':
-        return <Academic />;
+        return (
+          <ProtectedRoute>
+            <Academic />
+          </ProtectedRoute>
+        );
       case 'students':
-        return <Students />;
+        return (
+          <ProtectedRoute>
+            <Students />
+          </ProtectedRoute>
+        );
       case 'attendance':
-        return <Attendance />;
+        return (
+          <ProtectedRoute>
+            <Attendance />
+          </ProtectedRoute>
+        );
       case 'grades':
-        return <Grades />;
+        return (
+          <ProtectedRoute>
+            <Grades />
+          </ProtectedRoute>
+        );
       case 'notes':
-        return <Notes />;
+        return (
+          <ProtectedRoute>
+            <Notes />
+          </ProtectedRoute>
+        );
+      case 'agents':
+        return (
+          <ProtectedRoute allowedRoles={['admin']}>
+            <AgentManagement />
+          </ProtectedRoute>
+        );
       case 'settings':
-        return <Settings />;
+        return (
+          <ProtectedRoute>
+            <Settings />
+          </ProtectedRoute>
+        );
       case 'results':
-        return <Results />;
+        return (
+          <ProtectedRoute>
+            <Results />
+          </ProtectedRoute>
+        );
       default:
         return (
           <div className="card">
@@ -39,6 +94,15 @@ function App() {
         );
     }
   };
+
+  if (currentPage === 'login') {
+    return (
+      <>
+        {renderPage()}
+        <DataInitializer />
+      </>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-gray-50">

@@ -80,3 +80,38 @@ export interface ModuleWeights {
   assignments: number;
   exams: number;
 }
+
+export type UserRole = 'admin' | 'teacher' | 'agent';
+
+export interface User {
+  id: string;
+  email: string;
+  password: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+  lastLogin?: string;
+  isActive: boolean;
+}
+
+export interface Agent extends User {
+  role: 'agent' | 'teacher';
+  assignedYears: string[];
+  assignedSections: string[];
+  permissions: AgentPermissions;
+  phoneNumber?: string;
+  department?: string;
+}
+
+export interface AgentPermissions {
+  canManageStudents: boolean;
+  canManageAttendance: boolean;
+  canManageGrades: boolean;
+  canViewReports: boolean;
+  canManageNotes: boolean;
+}
+
+export interface AuthState {
+  currentUser: User | null;
+  isAuthenticated: boolean;
+}
